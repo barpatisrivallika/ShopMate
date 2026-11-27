@@ -2,6 +2,8 @@
 import { useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 
+const API_URL = "https://shopmate-q09h.onrender.com/api";
+
 function Login() {
   const navigate = useNavigate();
 
@@ -18,8 +20,8 @@ function Login() {
     setLoading(true);
 
     const endpoint = isRegister
-      ? "http://localhost:5000/api/auth/register"
-      : "http://localhost:5000/api/auth/login";
+      ? `${API_URL}/auth/register`
+      : `${API_URL}/auth/login`;
 
     const body = isRegister
       ? { name, email, password }
@@ -34,17 +36,7 @@ function Login() {
         body: JSON.stringify(body)
       });
 
-      const responseText = await response.text();
-
-      let data;
-
-      try {
-        data = JSON.parse(responseText);
-      } catch {
-        throw new Error(
-          `Server returned HTML instead of JSON. Status: ${response.status}. Check the backend API route.`
-        );
-      }
+      const data = await response.json();
 
       if (!response.ok) {
         throw new Error(data.message || "Something went wrong");
@@ -61,7 +53,6 @@ function Login() {
           "shopmateCurrentUser",
           JSON.stringify(data.user)
         );
-
         navigate("/profile");
       }
     } catch (error) {
