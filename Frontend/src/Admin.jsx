@@ -1,7 +1,7 @@
 
 import { useEffect, useState } from "react";
 
-const API_URL = "http://localhost:5000/api";
+const API_URL = "https://shopmate-q09h.onrender.com/api";
 
 function Admin() {
   const [products, setProducts] = useState([]);
@@ -10,7 +10,6 @@ function Admin() {
   const [message, setMessage] = useState("");
 
   const token = localStorage.getItem("shopmateToken");
-
   const savedUser = localStorage.getItem("shopmateCurrentUser");
   const user = savedUser ? JSON.parse(savedUser) : null;
 
@@ -26,29 +25,22 @@ function Admin() {
     try {
       const [productResponse, orderResponse] = await Promise.all([
         fetch(`${API_URL}/products`),
-        fetch(`${API_URL}/orders`, {
-          headers
-        })
+        fetch(`${API_URL}/orders`, { headers })
       ]);
 
-      if (!productResponse.ok || !orderResponse.ok) {
-        throw new Error("Unable to load admin data. Check your login.");
+      if (!productResponse.ok) {
+        throw new Error("Unable to load products");
+      }
+
+      if (!orderResponse.ok) {
+        throw new Error("Unable to load orders. Please log in again.");
       }
 
       const productData = await productResponse.json();
       const orderData = await orderResponse.json();
 
-      setProducts(
-        Array.isArray(productData)
-          ? productData
-          : productData.products || []
-      );
-
-      setOrders(
-        Array.isArray(orderData)
-          ? orderData
-          : orderData.orders || []
-      );
+      setProducts(Array.isArray(productData) ? productData : []);
+      setOrders(Array.isArray(orderData) ? orderData : []);
     } catch (error) {
       setMessage(error.message);
     } finally {
@@ -66,14 +58,11 @@ function Admin() {
 
   async function updateStock(id, change) {
     try {
-      const response = await fetch(
-        `${API_URL}/products/${id}/stock`,
-        {
-          method: "PATCH",
-          headers,
-          body: JSON.stringify({ change })
-        }
-      );
+      const response = await fetch(`${API_URL}/products/${id}/stock`, {
+        method: "PATCH",
+        headers,
+        body: JSON.stringify({ change })
+      });
 
       const data = await response.json();
 
@@ -90,19 +79,16 @@ function Admin() {
 
   async function updateOrderStatus(id, status) {
     try {
-      const response = await fetch(
-        `${API_URL}/orders/${id}/status`,
-        {
-          method: "PATCH",
-          headers,
-          body: JSON.stringify({ status })
-        }
-      );
+      const response = await fetch(`${API_URL}/orders/${id}/status`, {
+        method: "PATCH",
+        headers,
+        body: JSON.stringify({ status })
+      });
 
       const data = await response.json();
 
       if (!response.ok) {
-        throw new Error(data.message || "Order update failed");
+        throw new Error(data.message || "Order status update failed");
       }
 
       setMessage("Order status updated successfully!");
@@ -140,42 +126,31 @@ function Admin() {
   );
 
   const totalRevenue = orders
-    .filter((order) => order.status !== "Cancelled")
-    .reduce(
-      (total, order) => total + Number(order.totalPrice || 0),
-      0
-    );
+    .filter(order => order.status !== "Cancelled")
+    .reduce((total, order) => total + Number(order.totalPrice || 0), 0);
 
   return (
     <div className="admin-container">
       <h1>ShopMate Admin Dashboard</h1>
-
       <p>Welcome, {user.name}!</p>
 
-      {message && (
-        <p className="admin-message">{message}</p>
-      )}
+      {message && <p className="admin-message">{message}</p>}
 
-      <button onClick={loadAdminData}>
-        Refresh Dashboard
-      </button>
+      <button onClick={loadAdminData}>Refresh Dashboard</button>
 
       <div className="admin-stats">
         <div className="admin-stat-card">
           <h3>Total Products</h3>
           <h2>{products.length}</h2>
         </div>
-
         <div className="admin-stat-card">
           <h3>Total Orders</h3>
           <h2>{orders.length}</h2>
         </div>
-
         <div className="admin-stat-card">
           <h3>Total Stock</h3>
           <h2>{totalStock}</h2>
         </div>
-
         <div className="admin-stat-card">
           <h3>Order Revenue</h3>
           <h2>₹{totalRevenue.toLocaleString("en-IN")}</h2>
@@ -199,37 +174,19 @@ function Admin() {
                   <th>Actions</th>
                 </tr>
               </thead>
-
               <tbody>
-                {products.map((product) => (
+                {products.map(product => (
                   <tr key={product._id || product.id}>
-                    <td>
-                      {product.emoji} {product.name}
-                    </td>
-
+                    <td>{product.emoji} {product.name}</td>
                     <td>{product.category}</td>
-
                     <td>₹{product.price}</td>
-
                     <td>{product.stock}</td>
-
                     <td>
+                      <button onClick={() => updateStock(product.id, 1)}>+</button>
                       <button
-                        onClick={() =>
-                          updateStock(product.id, 1)
-                        }
-                      >
-                        +
-                      </button>
-
-                      <button
-                        onClick={() =>
-                          updateStock(product.id, -1)
-                        }
+                        onClick={() => updateStock(product.id, -1)}
                         disabled={Number(product.stock) <= 0}
-                      >
-                        -
-                      </button>
+                      >-</button>
                     </td>
                   </tr>
                 ))}
@@ -257,55 +214,28 @@ function Admin() {
                   <th>Update Status</th>
                 </tr>
               </thead>
-
               <tbody>
-                {orders.map((order) => (
+                {orders.map(order => (
                   <tr key={order._id || order.id}>
                     <td>{order.id}</td>
-
                     <td>
                       {order.customer?.name || "Customer"}
                       <br />
                       {order.customer?.email}
                     </td>
-
-                    <td>
-                      ₹{Number(order.totalPrice || 0).toLocaleString("en-IN")}
-                    </td>
-
+                    <td>₹{Number(order.totalPrice || 0).toLocaleString("en-IN")}</td>
                     <td>{order.payment}</td>
-
                     <td>{order.status}</td>
-
                     <td>
                       <select
                         value={order.status || "Order Placed"}
-                        onChange={(e) =>
-                          updateOrderStatus(
-                            order.id,
-                            e.target.value
-                          )
-                        }
+                        onChange={e => updateOrderStatus(order.id, e.target.value)}
                       >
-                        <option value="Order Placed">
-                          Order Placed
-                        </option>
-
-                        <option value="Processing">
-                          Processing
-                        </option>
-
-                        <option value="Shipped">
-                          Shipped
-                        </option>
-
-                        <option value="Delivered">
-                          Delivered
-                        </option>
-
-                        <option value="Cancelled">
-                          Cancelled
-                        </option>
+                        <option value="Order Placed">Order Placed</option>
+                        <option value="Processing">Processing</option>
+                        <option value="Shipped">Shipped</option>
+                        <option value="Delivered">Delivered</option>
+                        <option value="Cancelled">Cancelled</option>
                       </select>
                     </td>
                   </tr>
